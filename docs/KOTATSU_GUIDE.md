@@ -17,6 +17,7 @@
 9. [Creating a release build (production APK)](#9-creating-a-release-build-production-apk)
 10. [Keystore — what it is and what to do if missing](#10-keystore--what-it-is-and-what-to-do-if-missing)
 11. [Installing on your device](#11-installing-on-your-device)
+12. [Running on an emulator while you develop](#12-running-on-an-emulator-while-you-develop)
 
 ---
 
@@ -219,6 +220,8 @@ Observes `onExportReady` and opens Android's share sheet with the text.
 
 ## 8. Making changes to the code
 
+> To try your changes on an emulator as you work, see [Section 12](#12-running-on-an-emulator-while-you-develop).
+
 After any code change, you do not need to do anything special before building. Gradle handles compilation automatically when you run a build command.
 
 **Quick checklist before building:**
@@ -409,6 +412,98 @@ The recipient must:
 1. Enable **Install from unknown sources** in Android Settings
 2. Uninstall the original Kotatsu app if they have it (key mismatch)
 3. Open the shared APK file to install
+
+---
+
+## 12. Running on an emulator while you develop
+
+Use this for day-to-day work. It uses the **debug** build, which needs no version bump and no `release.jks`. You only need the release steps in [Section 9](#9-creating-a-release-build-production-apk) when you want a production APK.
+
+The debug app has its own ID (`org.koitharu.kotatsu.debug`), so it installs next to the release app and does not touch its data.
+
+| Flutter | Here |
+| --- | --- |
+| `flutter emulators` | `$ANDROID_HOME/emulator/emulator -list-avds` |
+| `flutter devices` | `adb devices` |
+| `flutter run` | `./gradlew :app:installDebug`, then open the app |
+| Hot reload | No direct equivalent. **Apply Changes** in Android Studio is the closest |
+| `flutter logs` | `adb logcat` |
+
+### Step 1 — Start the emulator
+
+These commands need `ANDROID_HOME` to point to your Android SDK folder, and `adb` to be on your PATH.
+
+List your emulators, then start one by name:
+
+```bash
+$ANDROID_HOME/emulator/emulator -list-avds
+$ANDROID_HOME/emulator/emulator -avd Medium_Phone &
+```
+
+Replace `Medium_Phone` with a name from your own list. If the list is empty, create one in Android Studio → **Device Manager**. The app needs Android 6.0 (API 23) or newer.
+
+Check that it is ready. It should be listed as `device`, not `offline`:
+
+```bash
+adb devices
+```
+
+### Step 2 — Build, install and open the app
+
+Run this from the project root:
+
+```bash
+./gradlew :app:installDebug && \
+  adb shell am start -n org.koitharu.kotatsu.debug/org.koitharu.kotatsu.main.ui.MainActivity
+```
+
+Run the same command again after each change. Gradle only rebuilds what changed, so later builds are usually faster than the first.
+
+### Step 3 — See your changes live
+
+**Option A: Android Studio (closest to hot reload)**
+
+1. Open the project folder and wait for Gradle sync to finish
+2. Pick your emulator in the device dropdown and press **Run ▶**
+3. Edit the code, then click one of these toolbar buttons:
+
+| Button | When to use it |
+| --- | --- |
+| **Apply Code Changes** | You only changed code inside existing functions |
+| **Apply Changes and Restart Activity** | You also changed layouts, strings or other resources |
+| **Run ▶** | Android Studio says it can't apply the change, or the change doesn't show up |
+
+Apply Changes needs an emulator with Android 8.0 (API 26) or newer.
+
+**Option B: Terminal (reinstall on every save)**
+
+```bash
+./gradlew :app:installDebug --continuous
+```
+
+Gradle watches the project, then rebuilds and reinstalls whenever you save a file. Each reinstall closes the app, so open it again from the emulator or with the `adb shell am start` command above. Press `Ctrl+D` to stop watching.
+
+### Step 4 — Read logs and crashes
+
+```bash
+# Live logs from the debug app only (the app must be running)
+adb logcat --pid=$(adb shell pidof -s org.koitharu.kotatsu.debug)
+
+# Recent crashes
+adb logcat -b crash
+```
+
+The first command stops matching when the app restarts, so run it again after each reinstall.
+
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `emulator: command not found` | Use the full path: `$ANDROID_HOME/emulator/emulator` |
+| `No connected devices!` | Start the emulator and wait until `adb devices` lists it as `device` |
+| `more than one device/emulator` | Choose one: `adb -s emulator-5554 shell ...` |
+| `NoSuchFileException ... _AssistedFactory.java` | Stale generated code. Run `./gradlew :app:kspDebugKotlin --rerun`, then install again |
+| You want a fresh start | `adb shell pm clear org.koitharu.kotatsu.debug` (deletes all data in the debug app) |
 
 ---
 
