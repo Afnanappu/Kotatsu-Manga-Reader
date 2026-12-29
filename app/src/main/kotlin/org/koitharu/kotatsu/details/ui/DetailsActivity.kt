@@ -487,7 +487,14 @@ class DetailsActivity :
 	private fun onHistoryChanged(info: HistoryInfo, isLoading: Boolean) = with(infoBinding) {
 		textViewChapters.text = when {
 			isLoading -> getString(R.string.loading_)
-			info.currentChapter >= 0 -> getString(
+			info.canContinue && info.chaptersLeft > 0 -> getString(
+				R.string.chapter_d_of_d_left,
+				info.currentChapter + 1,
+				info.totalChapters,
+				info.chaptersLeft,
+			).withEstimatedTime(info.estimatedTime)
+
+			info.canContinue -> getString(
 				R.string.chapter_d_of_d,
 				info.currentChapter + 1,
 				info.totalChapters,

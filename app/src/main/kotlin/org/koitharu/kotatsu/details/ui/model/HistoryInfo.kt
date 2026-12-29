@@ -19,6 +19,10 @@ data class HistoryInfo(
 	val canContinue
 		get() = currentChapter >= 0
 
+	/** Number of chapters after the current one */
+	val chaptersLeft: Int
+		get() = if (canContinue) (totalChapters - currentChapter - 1).coerceAtLeast(0) else 0
+
 	val percent: Float
 		get() = if (history != null && (canContinue || isChapterMissing)) {
 			history.percent
